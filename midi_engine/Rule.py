@@ -3,51 +3,7 @@
 from mido import MidiFile, MidiTrack, Message, MetaMessage, bpm2tempo
 from midi_engine.Exceptions import InvalidDelayError
 from midi_engine.MidiSettings import MidiSettings
-from midi_engine.MidiConstants import (
-    NOTE_A,
-    NOTE_B,
-    NOTE_C,
-    NOTE_D,
-    NOTE_E,
-    NOTE_F,
-    NOTE_G,
-    BANDONEON,
-    TUBULAR_BELLS,
-    BAGPIPES,
-    AGOGO,
-    PIPE_ORGAN,
-    PIANO,
-    ACCORDION,
-    HARMONICA,
-    VIOLIN,
-    CELLO,
-    CONTRABASS,
-    ELETRIC_BASS,
-    ELETRIC_GUITAR,
-    ACOUSTIC_GUITAR,
-    BANJO,
-    FLUTE,
-    CLARINET,
-    SOPRANO_SAX,
-    OCARINA,
-    TRUMPET,
-    TUBA,
-    MARIMBA,
-    XYLOPHONE,
-    KALIMBA,
-    SEASHORE,
-    STRINGS,
-    DURATION_EIGHTH,
-    DURATION_HALF,
-    DURATION_QUARTER,
-    DURATION_SIXTEENTH,
-    DURATION_SIXTY_FOURTH,
-    DURATION_THIRTY_SECOND,
-    DURATION_WHOLE,
-    SEMITONES_PER_OCTAVE,
-    MAX_MIDI_NOTE,
-    MAX_OCTAVE_OFFSET,
-)
+from midi_engine.MidiConstants import *
 
 TEMPO_UP = ">"
 TEMPO_DOWN = "<"
@@ -252,7 +208,7 @@ class Rules:
                 # Espaço em branco que dobra o volume:
 
                 if caractere == " ":
-                    initial_velocity = min(MAX_MIDI_NOTE, initial_velocity * 2)
+                    initial_velocity = min(MAX_MIDI_NOTE, initial_velocity * DOBRA_VOLUME)
                     i = i + 1
                     continue
 
@@ -296,7 +252,7 @@ class Rules:
                     digit = int(caractere)
 
                     if digit % 2 == 0:
-                        current_instrument = (current_instrument + digit) % 128
+                        current_instrument = (current_instrument + digit) % MAX_INSTRUMENTOS
                     else:
                         current_instrument = TUBULAR_BELLS
 
@@ -360,7 +316,7 @@ class Rules:
                     final_note = (
                         musical_note
                         + octave_offset
-                        + (base_octave - 4) * SEMITONES_PER_OCTAVE
+                        + (base_octave - MIN_BASE_OCTAVE) * SEMITONES_PER_OCTAVE
                     )
 
                     final_note = max(0, min(MAX_MIDI_NOTE, final_note))
