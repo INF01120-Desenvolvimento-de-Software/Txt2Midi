@@ -1,6 +1,7 @@
 import pygame
+from ui.AppState import AppState
 from ui.ScreenManager import ScreenManager
-from ui import Layout, Theme
+from ui.styles import Layout, Theme
 
 
 def main():
@@ -10,7 +11,7 @@ def main():
     pygame.display.set_caption("Txt2Midi")
     clock = pygame.time.Clock()
 
-    manager = ScreenManager()
+    manager = ScreenManager(AppState())
 
     manager.change_state("start")
 

@@ -1,0 +1,74 @@
+"""Constantes de posição e tamanho dos elementos da interface, em pixels."""
+
+from .UiConfigs import Bounds, SliderColumnLayout
+
+WINDOW_WIDTH = 800
+WINDOW_HEIGHT = 600
+
+KEY_REPEAT_DELAY_MS = 400  # espera antes de começar a repetir
+KEY_REPEAT_INTERVAL_MS = 50  # intervalo entre uma repetição e outra
+
+FPS = 60
+
+# Tamanhos base dos botões
+BUTTON_WIDTH = 200
+BUTTON_HEIGHT = 50
+
+SMALL_BUTTON_WIDTH = 100
+SMALL_BUTTON_HEIGHT = 25
+
+# Tela inicial
+START_BUTTON = Bounds(300, 200, BUTTON_WIDTH, BUTTON_HEIGHT)
+START_TITLE_X = 400
+START_TITLE_Y = 160
+
+# Rodapé (compartilhado entre as telas)
+FOOTER_Y = 525
+FOOTER_LEFT_BUTTON = Bounds(370, FOOTER_Y, BUTTON_WIDTH, BUTTON_HEIGHT)
+FOOTER_RIGHT_BUTTON = Bounds(575, FOOTER_Y, BUTTON_WIDTH, BUTTON_HEIGHT)
+
+# Tela de edição
+TEXTBOX = Bounds(50, 50, 400, 400)
+TEXTBOX_MARGIN_WIDTH = 40
+
+TOOLBAR_Y = 25
+SAVE_TXT_BUTTON = Bounds(50, TOOLBAR_Y, SMALL_BUTTON_WIDTH, SMALL_BUTTON_HEIGHT)
+IMPORT_TXT_BUTTON = Bounds(155, TOOLBAR_Y, SMALL_BUTTON_WIDTH, SMALL_BUTTON_HEIGHT)
+
+EDIT_STATUS_TEXT_X = TEXTBOX.x + TEXTBOX.width // 2
+EDIT_STATUS_TEXT_Y = 460
+
+# Sliders de configuração
+SLIDER_COLUMN = SliderColumnLayout(
+    x=490,
+    y=80,
+    width=260,
+    gap=70,
+    reset_width=60,
+    reset_height=22,
+    reset_y_offset=-2,
+)
+
+# Tela de reprodução
+PLAYER_Y = 380
+PLAYER_BUTTON_WIDTH = 80
+PLAYER_BUTTON_HEIGHT = 30
+PLAYER_GAP = 85
+PLAYER_RESET_X = 260
+
+PLAYER_RESET_BUTTON = Bounds(
+    PLAYER_RESET_X, PLAYER_Y, PLAYER_BUTTON_WIDTH, PLAYER_BUTTON_HEIGHT
+)
+PLAYER_PLAY_BUTTON = Bounds(
+    PLAYER_RESET_X + PLAYER_GAP, PLAYER_Y, PLAYER_BUTTON_WIDTH, PLAYER_BUTTON_HEIGHT
+)
+PLAYER_PAUSE_BUTTON = Bounds(
+    PLAYER_RESET_X + 2 * PLAYER_GAP,
+    PLAYER_Y,
+    PLAYER_BUTTON_WIDTH,
+    PLAYER_BUTTON_HEIGHT,
+)
+EXPORT_MIDI_BUTTON = Bounds(535, PLAYER_Y, 110, PLAYER_BUTTON_HEIGHT)
+
+STATUS_TEXT_X = 675
+STATUS_TEXT_Y = 500

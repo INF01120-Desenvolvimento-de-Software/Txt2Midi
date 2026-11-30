@@ -1,0 +1,155 @@
+"""Tela de reprodução do MIDI gerado."""
+
+import pygame
+
+from midi_engine.Exceptions import (
+    InvalidDelayError,
+    MidiError,
+    MidiLoadError,
+    MidiSaveError,
+)
+from midi_engine.MidiConstants import DEFAULT_OUTPUT_FILENAME
+from midi_engine.MidiPlayer import MidiPlayer
+from midi_engine.MidiWriter import MidiWriter
+from storage.OSInterface import OSInterface
+from ..styles import ButtonAppearances as Appearances
+from ..styles import Layout, Theme
+from ..ui_elements import Button, Text
+from .ScreenState import ScreenState
+
+MIDI_ERROR_MESSAGES = {
+    MidiSaveError: "Erro ao salvar!",
+    MidiLoadError: "Erro ao carregar!",
+    InvalidDelayError: "Atraso inválido!",
+}
+GENERIC_MIDI_ERROR_MESSAGE = "Erro na geração!"
+
+
+def message_for_midi_error(error: MidiError) -> str:
+    """Traduz uma exceção do motor MIDI em mensagem curta para a tela.
+
+    Args:
+        error: Exceção capturada.
+
+    Returns:
+        Mensagem do tipo de erro correspondente, ou a mensagem genérica.
+    """
+    for error_type, message in MIDI_ERROR_MESSAGES.items():
+        if isinstance(error, error_type):
+            return message
+    return GENERIC_MIDI_ERROR_MESSAGE
+
+
+class PlayScreen(ScreenState):
+    """Tela de reprodução: gera o MIDI ao entrar e oferece controles de áudio.
+
+    Attributes:
+        writer: MidiWriter do último MIDI gerado com sucesso (ou None).
+    """
+
+    def __init__(self, manager):
+        """Monta os botões de navegação, de player e de exportação.
+
+        Args:
+            manager: ScreenManager dono da tela.
+        """
+        super().__init__(manager, Theme.GRADIENT_PLAY)
+        self.writer = None
+        self.elements = {
+            "btn_home": Button(
+                Layout.FOOTER_LEFT_BUTTON,
+                Appearances.HOME,
+                lambda: self.manager.change_state("start"),
+            ),
+            "btn_edit": Button(
+                Layout.FOOTER_RIGHT_BUTTON,
+                Appearances.EDIT,
+                lambda: self.manager.change_state("edit"),
+            ),
+            "btn_reset": Button(
+                Layout.PLAYER_RESET_BUTTON,
+                Appearances.PLAYER_RESET,
+                lambda: MidiPlayer.reset_audio(),
+            ),
+            "btn_play": Button(
+                Layout.PLAYER_PLAY_BUTTON,
+                Appearances.PLAYER_PLAY,
+                lambda: MidiPlayer.play_audio(),
+            ),
+            "btn_pause": Button(
+                Layout.PLAYER_PAUSE_BUTTON,
+                Appearances.PLAYER_PAUSE,
+                lambda: MidiPlayer.pause_audio(),
+            ),
+            "btn_export_midi": Button(
+                Layout.EXPORT_MIDI_BUTTON,
+                Appearances.EXPORT_MIDI,
+                lambda: self.export_midi_action(),
+            ),
+            "status_text": Text(
+                Layout.STATUS_TEXT_X,
+                Layout.STATUS_TEXT_Y,
+                "",
+                Theme.FONT_SIZE_STATUS,
+                color=Theme.TEXT_SECONDARY,
+            ),
+        }
+
+    def _show_status(self, message, color):
+        """Exibe uma mensagem na tela.
+
+        Args:
+            message: Texto da mensagem.
+            color: Cor RGB do texto.
+        """
+        self.elements["status_text"].text = message
+        self.elements["status_text"].color = color
+
+    def generate_midi_action(self):
+        """Gera o MIDI a partir do texto compartilhado, salva e carrega no player.
+
+        Mostra o resultado (sucesso, texto vazio ou erro) na mensagem de status.
+        """
+        self.writer = (
+            None  # Garantindo que o MIDI anterior seja apagado antes de gerar o novo
+        )
+        text_to_convert = self.manager.state.shared_text
+        if not text_to_convert.strip():
+            self._show_status("Texto vazio!", Theme.RED)
+            return
+
+        try:
+            self.writer = MidiWriter(self.manager.state.midi_settings)
+            self.writer.process_text(text_to_convert)
+            self.writer.save_midi(DEFAULT_OUTPUT_FILENAME)
+            MidiPlayer.load_midi(DEFAULT_OUTPUT_FILENAME)
+        except MidiError as error:
+            self._show_status(message_for_midi_error(error), Theme.RED)
+            return
+
+        self._show_status("Arquivo Gerado!", Theme.GREEN)
+
+    def export_midi_action(self):
+        """Exporta o MIDI gerado por um diálogo de salvar e mostra o resultado."""
+        if not self.writer or not self.writer.midi:
+            self._show_status("Nenhum MIDI gerado!", Theme.RED)
+            return
+
+        if OSInterface.save_midi_content(self.writer.midi):
+            self._show_status("MIDI exportado!", Theme.GREEN)
+        else:
+            self._show_status("Exportação cancelada", Theme.TEXT_SECONDARY)
+
+    def enter(self):
+        """Mostra os elementos e gera o MIDI automaticamente."""
+        super().enter()
+        self.generate_midi_action()
+
+    def exit(self):
+        """Esconde os elementos, limpa o status e para o áudio."""
+        super().exit()
+        self.elements["status_text"].text = ""
+        MidiPlayer.stop_audio()
+
+    def draw(self, surface: pygame.Surface):
+        super().draw(surface)

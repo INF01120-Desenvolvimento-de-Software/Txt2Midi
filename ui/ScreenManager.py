@@ -1,54 +1,33 @@
-"""Gerenciador das telas do app e das configurações compartilhadas entre elas."""
-
-from dataclasses import replace
+"""Gerenciador das telas do app."""
 
 import pygame
-from .ScreenState import StartScreen, EditScreen, PlayScreen
-from midi_engine.MidiSettings import MidiSettings
+
+from .AppState import AppState
+from .screens import StartScreen, EditScreen, PlayScreen
 
 
 class ScreenManager:
-    """Controla qual tela está ativa e guarda os dados compartilhados.
+    """Controla qual tela está ativa.
 
     Attributes:
-        shared_text: Texto escrito na tela de edição, lido pela tela de reprodução.
-        midi_settings: Configurações MIDI atuais.
-        setting_controls: Descrição dos sliders exibidos na tela de edição.
+        state: Estado compartilhado entre as telas.
         states: Telas disponíveis, indexadas por nome.
         current_state: Tela ativa no momento (None antes do primeiro change_state).
     """
 
-    def __init__(self):
-        """Cria as configurações, os controles dos sliders e as três telas."""
-        self.shared_text = ""
-        self.midi_settings = MidiSettings()
-        self.setting_controls = [
-            {
-                "text": "BPM",
-                "minimum": self.midi_settings.min_bpm,
-                "maximum": self.midi_settings.max_bpm,
-                "value": self.midi_settings.initial_bpm,
-                "on_change": self._set_initial_bpm,
-            },
-        ]
+    def __init__(self, state: AppState):
+        """Cria as três telas.
 
+        Args:
+            state: Estado compartilhado entre as telas.
+        """
+        self.state = state
         self.states = {
             "start": StartScreen(self),
             "edit": EditScreen(self),
             "play": PlayScreen(self),
         }
         self.current_state = None
-
-    def _set_initial_bpm(self, bpm: int):
-        """Atualiza o BPM inicial, criando uma nova cópia das configurações.
-
-        Args:
-            bpm: Novo BPM inicial.
-        """
-        self.midi_settings = replace(self.midi_settings, initial_bpm=bpm)
-
-    def build_midi_settings(self) -> MidiSettings:
-        return self.midi_settings
 
     def change_state(self, state_name: str):
         """Troca a tela ativa, chamando exit() na antiga e enter() na nova.
