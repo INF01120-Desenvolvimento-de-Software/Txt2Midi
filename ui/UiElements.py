@@ -1,13 +1,74 @@
 """Componentes de interface em pygame: texto, botão, slider e caixa de texto."""
 
-import pygame
 from abc import ABC, abstractmethod
+from collections.abc import Callable
+from dataclasses import dataclass
+import pygame
+
 from . import Theme
 from .TextEditor import TextEditor
 
 TEXTBOX_GAP = 10
 GAPS_PER_AXIS = 2
 MARGIN_GAP = 4
+
+
+@dataclass(frozen=True)
+class Bounds:
+    """Geometria retangular (posição e dimensões) de um componente."""
+
+    x: int
+    y: int
+    width: int
+    height: int
+
+    def to_rect(self) -> pygame.Rect:
+        """Converte as dimensões em um pygame.Rect."""
+        return pygame.Rect(self.x, self.y, self.width, self.height)
+
+
+@dataclass(frozen=True)
+class SliderGeometry:
+    """Posição e largura da barra de um controle deslizante."""
+
+    x: int
+    y: int
+    width: int
+
+
+@dataclass(frozen=True)
+class LabelConfig:
+    """Texto e tamanho de fonte de um rótulo."""
+
+    text: str
+    size: int
+
+
+@dataclass(frozen=True)
+class ButtonAppearance:
+    """Configuração visual de um botão (texto, tamanho da fonte e estilo)."""
+
+    text: str
+    size: int
+    style: object = Theme.PRIMARY_BUTTON
+
+
+@dataclass(frozen=True)
+class ValueRange:
+    """Faixa numérica e valor inicial de um controle."""
+
+    minimum: int
+    maximum: int
+    value: int
+
+
+@dataclass(frozen=True)
+class MarginConfig:
+    """Configuração da margem numerada de uma caixa de texto."""
+
+    width: int
+    index_cycle: int
+    index_title: str
 
 
 class UIElements(ABC):
@@ -126,32 +187,22 @@ class Button(UIElements):
 
     def __init__(
         self,
-        x,
-        y,
-        width,
-        height,
-        text,
-        size,
-        action_triggered,
-        style=Theme.PRIMARY_BUTTON,
+        bounds: Bounds,
+        appearance: ButtonAppearance,
+        action_triggered: Callable[[], None],
     ):
         """Cria o botão.
 
         Args:
-            x: Posição horizontal.
-            y: Posição vertical.
-            width: Largura em pixels.
-            height: Altura em pixels.
-            text: Texto do botão.
-            size: Tamanho da fonte.
+            bounds: Posição (x, y) e dimensões (width, height) do botão.
+            appearance: Texto, tamanho da fonte e estilo visual do botão.
             action_triggered: Função chamada, sem argumentos, ao clicar.
-            style: ButtonStyle com as cores do botão.
         """
-        super().__init__(x, y, size)
-        self.rect = pygame.Rect(x, y, width, height)
-        self.text = text
+        super().__init__(bounds.x, bounds.y, appearance.size)
+        self.rect = bounds.to_rect()
+        self.text = appearance.text
         self.action_triggered = action_triggered
-        self.style = style
+        self.style = appearance.style
 
     def handle_event(self, event):
         """Dispara a ação se houve clique esquerdo dentro do botão.
@@ -190,31 +241,35 @@ class Button(UIElements):
 class Slider(UIElements):
     """Controle deslizante horizontal para escolher um valor inteiro."""
 
-    def __init__(self, x, y, width, text, size, minimum, maximum, value, on_change):
+    def __init__(
+        self,
+        geometry: SliderGeometry,
+        label: LabelConfig,
+        value_range: ValueRange,
+        on_change: Callable[[int], None],
+    ):
         """Cria o slider.
 
         Args:
-            x: Posição horizontal.
-            y: Posição vertical do rótulo (a barra fica logo abaixo).
-            width: Largura da barra em pixels.
-            text: Rótulo exibido junto do valor.
-            size: Tamanho da fonte.
-            minimum: Menor valor possível.
-            maximum: Maior valor possível.
-            value: Valor inicial, também usado como padrão no reset.
+            geometry: Posição (x, y) do rótulo e largura da barra.
+            label: Texto do rótulo e tamanho da fonte.
+            value_range: Valores mínimo, máximo e inicial (também usado no reset).
             on_change: Função chamada com o novo valor quando ele muda.
         """
-        super().__init__(x, y, size)
-        self.text = text
-        self.minimum = minimum
-        self.maximum = maximum
-        self.value = value
-        self.default = value
+        super().__init__(geometry.x, geometry.y, label.size)
+        self.text = label.text
+        self.minimum = value_range.minimum
+        self.maximum = value_range.maximum
+        self.value = value_range.value
+        self.default = value_range.value
         self.on_change = on_change
         self.dragging = False
 
         self.track_rect = pygame.Rect(
-            x, y + Theme.SLIDER_TEXT_SPACE, width, Theme.SLIDER_TRACK_HEIGHT
+            geometry.x,
+            geometry.y + Theme.SLIDER_TEXT_SPACE,
+            geometry.width,
+            Theme.SLIDER_TRACK_HEIGHT,
         )
         margin = Theme.SLIDER_KNOB_RADIUS * 2
         self.hit_rect = self.track_rect.inflate(margin, margin)
@@ -305,37 +360,35 @@ class Slider(UIElements):
 class TextBoxUI(UIElements):
     """Caixa de texto multilinha com margem numerada por voz e cursor piscante."""
 
-    def __init__(
-        self, x, y, width, height, size, margin_width, index_cycle, index_title
-    ):
+    def __init__(self, bounds: Bounds, size: int, margin: MarginConfig):
         """Cria a caixa de texto e o editor interno.
 
         Args:
-            x: Posição horizontal da caixa.
-            y: Posição vertical da caixa.
-            width: Largura da caixa em pixels.
-            height: Altura da caixa em pixels.
+            bounds: Posição (x, y) e dimensões (width, height) da caixa.
             size: Tamanho da fonte do texto.
-            margin_width: Largura da margem numerada, à esquerda da caixa.
-            index_cycle: Após quantas linhas a numeração da margem recomeça de 0.
-            index_title: Título exibido acima da margem.
+            margin: Largura, ciclo de numeração e título da margem esquerda.
         """
-        super().__init__(x, y, size)
-        self.rect = pygame.Rect(x, y, width, height)
+        super().__init__(bounds.x, bounds.y, size)
+        self.rect = bounds.to_rect()
         self.margin_rect = pygame.Rect(
-            x - margin_width, y, margin_width - MARGIN_GAP, height
+            bounds.x - margin.width,
+            bounds.y,
+            margin.width - MARGIN_GAP,
+            bounds.height,
         )
-        self.index_cycle = index_cycle
-        self.index_title = index_title
+        self.index_cycle = margin.index_cycle
+        self.index_title = margin.index_title
         self.index_font = pygame.font.SysFont(
             Theme.FONT_NAME, Theme.FONT_SIZE_BUTTON_SMALL
         )
         self.active = False
 
-        max_lines = (height - GAPS_PER_AXIS * TEXTBOX_GAP) // self.font.get_height()
+        max_lines = (
+            bounds.height - GAPS_PER_AXIS * TEXTBOX_GAP
+        ) // self.font.get_height()
         self.editor = TextEditor(
             measure_width=lambda line: self.font.size(line)[0],
-            max_width=width - GAPS_PER_AXIS * TEXTBOX_GAP,
+            max_width=bounds.width - GAPS_PER_AXIS * TEXTBOX_GAP,
             max_lines=max_lines,
         )
 
