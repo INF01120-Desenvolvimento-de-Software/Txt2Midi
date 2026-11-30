@@ -2,73 +2,22 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from dataclasses import dataclass
 import pygame
 
-from . import Theme
-from .TextEditor import TextEditor
+from .. import Theme
+from ..TextEditor import TextEditor
+from ..UiConfigs import (
+    Bounds,
+    ButtonAppearance,
+    LabelConfig,
+    MarginConfig,
+    SliderGeometry,
+    ValueRange,
+)
 
 TEXTBOX_GAP = 10
 GAPS_PER_AXIS = 2
 MARGIN_GAP = 4
-
-
-@dataclass(frozen=True)
-class Bounds:
-    """Geometria retangular (posição e dimensões) de um componente."""
-
-    x: int
-    y: int
-    width: int
-    height: int
-
-    def to_rect(self) -> pygame.Rect:
-        """Converte as dimensões em um pygame.Rect."""
-        return pygame.Rect(self.x, self.y, self.width, self.height)
-
-
-@dataclass(frozen=True)
-class SliderGeometry:
-    """Posição e largura da barra de um controle deslizante."""
-
-    x: int
-    y: int
-    width: int
-
-
-@dataclass(frozen=True)
-class LabelConfig:
-    """Texto e tamanho de fonte de um rótulo."""
-
-    text: str
-    size: int
-
-
-@dataclass(frozen=True)
-class ButtonAppearance:
-    """Configuração visual de um botão (texto, tamanho da fonte e estilo)."""
-
-    text: str
-    size: int
-    style: object = Theme.PRIMARY_BUTTON
-
-
-@dataclass(frozen=True)
-class ValueRange:
-    """Faixa numérica e valor inicial de um controle."""
-
-    minimum: int
-    maximum: int
-    value: int
-
-
-@dataclass(frozen=True)
-class MarginConfig:
-    """Configuração da margem numerada de uma caixa de texto."""
-
-    width: int
-    index_cycle: int
-    index_title: str
 
 
 class UIElements(ABC):

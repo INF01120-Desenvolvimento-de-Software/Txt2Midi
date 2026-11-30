@@ -28,6 +28,9 @@ GRADIENT_HEIGHT_RATIO = 0.6  # fração da altura da janela ocupada pelo degrad�
 PILL_RADIUS_RATIO = 0.5  # raio = metade da altura
 TEXTBOX_BORDER_RADIUS = 8
 TEXTBOX_BORDER_WIDTH = 2
+TEXTBOX_GAP = 10
+GAPS_PER_AXIS = 2
+MARGIN_GAP = 4
 
 CURSOR_WIDTH = 2
 CURSOR_BLINK_PERIOD_MS = 1000  # tempo de um ciclo completo (aceso + apagado)
