@@ -1,7 +1,7 @@
 import pygame
 
 from ..styles import Theme
-from ..TextEditor import TextEditor
+from .TextEditor import TextEditor
 from ..styles.UiConfigs import Bounds, MarginConfig
 from .UIElements import UIElements
 
