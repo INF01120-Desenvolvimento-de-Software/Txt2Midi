@@ -1,6 +1,6 @@
 import pygame
 
-from .. import Theme
+from ..styles import Theme
 
 
 class GradientBackground:

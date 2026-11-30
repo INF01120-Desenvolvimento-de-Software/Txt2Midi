@@ -12,8 +12,8 @@ from midi_engine.MidiConstants import DEFAULT_OUTPUT_FILENAME
 from midi_engine.MidiPlayer import MidiPlayer
 from midi_engine.MidiWriter import MidiWriter
 from storage.OSInterface import OSInterface
-from .. import ButtonAppearances as Appearances
-from .. import Layout, Theme
+from ..styles import ButtonAppearances as Appearances
+from ..styles import Layout, Theme
 from ..ui_elements import Button, Text
 from .ScreenState import ScreenState
 

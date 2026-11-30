@@ -1,7 +1,7 @@
 import pygame
 from ui.AppState import AppState
 from ui.ScreenManager import ScreenManager
-from ui import Layout, Theme
+from ui.styles import Layout, Theme
 
 
 def main():

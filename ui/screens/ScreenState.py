@@ -2,7 +2,7 @@
 
 from abc import ABC
 
-from .. import Theme
+from ..styles import Theme
 from ..ui_elements import GradientBackground
 
 

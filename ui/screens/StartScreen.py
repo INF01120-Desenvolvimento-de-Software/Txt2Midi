@@ -2,8 +2,8 @@
 
 import pygame
 
-from .. import ButtonAppearances as Appearances
-from .. import Layout, Theme
+from ..styles import ButtonAppearances as Appearances
+from ..styles import Layout, Theme
 from ..ui_elements import Button, Text
 from .ScreenState import ScreenState
 

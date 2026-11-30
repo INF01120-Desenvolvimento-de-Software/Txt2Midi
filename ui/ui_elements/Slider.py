@@ -1,8 +1,8 @@
 from collections.abc import Callable
 import pygame
 
-from .. import Theme
-from ..UiConfigs import LabelConfig, SliderGeometry, ValueRange
+from ..styles import Theme
+from ..styles.UiConfigs import LabelConfig, SliderGeometry, ValueRange
 from .UIElements import UIElements
 
 

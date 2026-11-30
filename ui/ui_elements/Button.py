@@ -1,8 +1,8 @@
 from collections.abc import Callable
 import pygame
 
-from .. import Theme
-from ..UiConfigs import Bounds, ButtonAppearance
+from ..styles import Theme
+from ..styles.UiConfigs import Bounds, ButtonAppearance
 from .UIElements import UIElements
 
 

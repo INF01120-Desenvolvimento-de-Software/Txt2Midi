@@ -1,4 +1,4 @@
-from .. import Theme
+from ..styles import Theme
 from .UIElements import UIElements
 
 

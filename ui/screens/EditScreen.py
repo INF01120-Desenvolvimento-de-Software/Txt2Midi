@@ -3,9 +3,9 @@
 import pygame
 
 from storage.OSInterface import OSInterface
-from .. import ButtonAppearances as Appearances
-from .. import Layout, Theme
-from ..UiConfigs import LabelConfig, MarginConfig, SettingControl, ValueRange
+from ..styles import ButtonAppearances as Appearances
+from ..styles import Layout, Theme
+from ..styles.UiConfigs import LabelConfig, MarginConfig, SettingControl, ValueRange
 from ..ui_elements import Button, Slider, Text, TextBoxUI
 from .ScreenState import ScreenState
 
