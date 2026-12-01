@@ -15,7 +15,6 @@ from midi_engine.NoteEvent import NoteEvent
 from midi_engine.Token import Token
 from midi_engine.VoiceState import VoiceState
 
-
 TEMPO_UP = ">"
 TEMPO_DOWN = "<"
 
@@ -46,7 +45,15 @@ class DelayRule(VoiceRule):
         if delay_beats < 0:
             raise InvalidDelayError(token.value)
 
-        state.track.append(Message("note_on",note=NOTE_C,velocity=0,time=delay_beats * state.ticks_per_beat, channel=state.channel))
+        state.track.append(
+            Message(
+                "note_on",
+                note=NOTE_C,
+                velocity=0,
+                time=delay_beats * state.ticks_per_beat,
+                channel=state.channel,
+            )
+        )
 
 
 class DoubleVolumeRule(VoiceRule):
@@ -66,9 +73,7 @@ class OctaveRule(VoiceRule):
 
     def apply(self, token: Token, state: VoiceState):
         delta = (
-            SEMITONES_PER_OCTAVE
-            if token.kind == "octave_up"
-            else -SEMITONES_PER_OCTAVE
+            SEMITONES_PER_OCTAVE if token.kind == "octave_up" else -SEMITONES_PER_OCTAVE
         )
         state.octave_offset = self._rules._shift_octave(state.octave_offset, delta)
         state.valid_note = False
@@ -96,7 +101,14 @@ class DigitInstrumentRule(VoiceRule):
             state.instrument = TUBULAR_BELLS
 
         state.valid_note = False
-        state.track.append(Message("program_change",program=state.instrument,time=0,channel=state.channel))
+        state.track.append(
+            Message(
+                "program_change",
+                program=state.instrument,
+                time=0,
+                channel=state.channel,
+            )
+        )
 
 
 class NoteOrRestRule(VoiceRule):
@@ -107,8 +119,11 @@ class NoteOrRestRule(VoiceRule):
         return token.kind == "note"
 
     def apply(self, token: Token, state: VoiceState):
-        if token.duration_override is not None:
-            state.duration = token.duration_override
+        duration = (
+            token.duration_override
+            if token.duration_override is not None
+            else state.duration
+        )
 
         musical_note = self._rules.notes[token.value]
         if musical_note is None:
@@ -117,21 +132,17 @@ class NoteOrRestRule(VoiceRule):
             event = NoteEvent.from_pitch(
                 base_note=musical_note,
                 base_octave=state.base_octave,
-                octave_offset=state.octave_offset
+                octave_offset=state.octave_offset,
             )
 
         if event.is_rest:
             state.valid_note = False
-            self._rules._emit_rest(state.track, state.duration, state.channel)
+            self._rules._emit_rest(state.track, duration, state.channel)
         else:
             state.valid_note = True
             state.last_note = event.midi_note
             self._rules._emit_note(
-                state.track,
-                event.midi_note,
-                state.velocity,
-                state.duration,
-                state.channel
+                state.track, event.midi_note, state.velocity, duration, state.channel
             )
 
 
@@ -146,7 +157,9 @@ class SymbolInstrumentRule(VoiceRule):
         instrument = self._rules.instruments[token.value]
         state.instrument = instrument
         state.valid_note = False
-        state.track.append(Message("program_change", program=instrument,time=0,channel=state.channel))
+        state.track.append(
+            Message("program_change", program=instrument, time=0, channel=state.channel)
+        )
 
 
 class RepeatOrRestRule(VoiceRule):
@@ -163,7 +176,7 @@ class RepeatOrRestRule(VoiceRule):
                 state.last_note,
                 state.velocity,
                 state.duration,
-                state.channel
+                state.channel,
             )
         else:
             self._rules._emit_rest(state.track, state.duration, state.channel)
