@@ -1,137 +1,51 @@
 """Regras que transformam o texto do usuário em mensagens MIDI."""
 
-from mido import MidiFile, MidiTrack, Message, MetaMessage, bpm2tempo
-from midi_engine.Exceptions import InvalidDelayError
+from mido import MidiFile, MidiTrack, Message
 from midi_engine.MidiSettings import MidiSettings
 from midi_engine.MidiConstants import *
-
-TEMPO_UP = ">"
-TEMPO_DOWN = "<"
-TEMPO_MARKERS = (TEMPO_UP, TEMPO_DOWN)
+from midi_engine.Mappings import DURATION_MAP, INSTRUMENT_MAP, NOTE_MAP
+from midi_engine.TempoTrack import TempoTrack
+from midi_engine.Token import Token
+from midi_engine.VoiceState import VoiceState
+from midi_engine.VoiceRule import (
+    DelayRule,
+    DigitInstrumentRule,
+    RepeatOrRestRule,
+    NoteOrRestRule,
+    OctaveRule,
+    DoubleVolumeRule,
+    SymbolInstrumentRule,
+    TempoMarkerRule,
+    VoiceRule,
+)
 
 
 class Rules:
-    """Regras da escrita do arquivo MIDI: mapeia caracteres em notas e comandos.
-
-    Attributes:
-        settings: Configurações MIDI usadas na conversão.
-        notes: Mapeamento de símbolos de nota (e pausas) para números MIDI.
-        instruments: Mapeamento de símbolos para instrumentos.
-        durations: Mapeamento de dígitos para durações em ticks.
-    """
+    """Converte o texto de entrada em trilhas MIDI aplicando as regras de voz"""
 
     def __init__(self, settings: MidiSettings = None):
-        """Monta os dicionários de notas, instrumentos e durações.
-
-        Args:
-            settings: Configurações MIDI. Se None, usa as padrão.
-        """
-
         self.settings = settings if settings is not None else MidiSettings()
+        self.notes = NOTE_MAP
+        self.instruments = INSTRUMENT_MAP
+        self.durations = DURATION_MAP
 
-        # Dicionário do mapeamento das notas e acidentes:
+        self._tempo_builder = TempoTrack(self.settings)
+        self._rules: list[VoiceRule] = [
+            DelayRule(self),
+            DoubleVolumeRule(),
+            OctaveRule(self),
+            TempoMarkerRule(),
+            DigitInstrumentRule(),
+            NoteOrRestRule(self),
+            SymbolInstrumentRule(self),
+            RepeatOrRestRule(self),
+        ]
 
-        self.notes = {
-            "A": NOTE_A,
-            "B": NOTE_B,
-            "C": NOTE_C,
-            "D": NOTE_D,
-            "E": NOTE_E,
-            "F": NOTE_F,
-            "G": NOTE_G,
-            "Ab": NOTE_A - 1,
-            "A#": NOTE_A + 1,
-            "Bb": NOTE_A + 1,
-            "B#": NOTE_C + SEMITONES_PER_OCTAVE,
-            "Cb": NOTE_B - SEMITONES_PER_OCTAVE,
-            "C#": NOTE_C + 1,
-            "Db": NOTE_C + 1,
-            "D#": NOTE_D + 1,
-            "Eb": NOTE_D + 1,
-            "E#": NOTE_F,
-            "Fb": NOTE_E,
-            "F#": NOTE_F + 1,
-            "Gb": NOTE_F + 1,
-            "G#": NOTE_G + 1,
-            "a": None,
-            "b": None,
-            "c": None,
-            "d": None,
-            "e": None,
-            "f": None,
-            "g": None,
-            "h": None,
-        }
-
-        # Dicionário dos instrumentos:
-
-        self.instruments = {
-            "!": BANDONEON,
-            ";": TUBULAR_BELLS,
-            ",": AGOGO,
-            "@": BAGPIPES,
-            "$": SEASHORE,
-            "%": PIPE_ORGAN,
-            "&": PIANO,
-            "*": ACCORDION,
-            "-": HARMONICA,
-            "_": VIOLIN,
-            "+": CELLO,
-            "=": CONTRABASS,
-            "/": ELETRIC_GUITAR,
-            "\\": ACOUSTIC_GUITAR,
-            "|": ELETRIC_BASS,
-            "(": BANJO,
-            ")": FLUTE,
-            "{": CLARINET,
-            "}": SOPRANO_SAX,
-            "~": OCARINA,
-            "^": TRUMPET,
-            "'": TUBA,
-            '"': MARIMBA,
-            "`": XYLOPHONE,
-            ":": KALIMBA,
-            "]": STRINGS,
-        }
-
-        # Dicionário das durações das notas:
-
-        self.durations = {
-            "1": DURATION_WHOLE,
-            "2": DURATION_HALF,
-            "3": DURATION_QUARTER,
-            "4": DURATION_EIGHTH,
-            "5": DURATION_SIXTEENTH,
-            "6": DURATION_THIRTY_SECOND,
-            "7": DURATION_SIXTY_FOURTH,
-        }
-
-    def _channel_for_voice(self, voice_number: int) -> int:
-        """Retorna o canal MIDI da voz (um canal por voz, em ciclo).
-
-        Args:
-            voice_number: Número da voz (0 em diante).
-        """
+    def _channel_for_voice(self, voice_number: int):
         return voice_number % self.settings.voice_count
 
-    def parse_text(self, text: str) -> MidiFile:
-        """Converte o texto em um MidiFile, tratando cada linha como uma voz.
-
-        As linhas são distribuídas em ciclo entre as vozes (linha N vai para
-        a voz N % quantidade_de_vozes) e cada voz vira uma trilha. Uma trilha
-        extra de andamento é inserida no início por _build_tempo_track.
-
-        Args:
-            text: Texto escrito segundo as regras do conversor.
-
-        Returns:
-            MidiFile com a trilha de andamento e uma trilha por voz.
-
-        Raises:
-            InvalidDelayError: Se um atraso [n] não for um inteiro não negativo.
-        """
-
-        midi = MidiFile()
+    def _split_voice_lines(self, text: str):
+        """Distribui as linhas em ciclo entre as vozes e guarda onde cada linha começa"""
         lines = text.splitlines()
         voice_count = self.settings.voice_count
         voice_lines = [""] * min(len(lines), voice_count)
@@ -142,311 +56,131 @@ class Rules:
             line_starts[voice_number].add(len(voice_lines[voice_number]))
             voice_lines[voice_number] += line
 
-        # Interpretador das linhas como vozes:
+        return voice_lines, line_starts
 
-        for voice_number, line in enumerate(voice_lines):
+    def _parse_note_token(self, line: str, index: int):
+        """Lê nota, acidente (# ou b) e duração (:x) a partir de index
+        """
+        char = line[index]
+        note_key = char
+        consumed = 1
+        duration_override: int | None = None
 
-            track = MidiTrack()
-            midi.tracks.append(track)
+        # Só depois de nota maiúscula há acidente musical
+        if char.isupper() and index + 1 < len(line) and line[index + 1] in ("#", "b"):
+            note_key += line[index + 1]
+            consumed = 2
 
-            # Cada voz toca em seu próprio canal, senão os program_change se sobrescrevem
-            channel = self._channel_for_voice(voice_number)
+        if index + consumed + 1 < len(line) and line[index + consumed] == ":":
+            duration_char = line[index + consumed + 1]
+            if duration_char in self.durations:
+                duration_override = self.durations[duration_char]
+                consumed += 2
 
-            initial_velocity = self.settings.volume_for_voice(voice_number)
-            valid_note = False
+        return note_key, duration_override, consumed
 
-            current_instrument = self.settings.instrument_for_voice(voice_number)
-            track.append(
-                Message(
-                    "program_change",
-                    program=current_instrument,
-                    time=0,
-                    channel=channel,
-                )
-            )
+    def _tokenize_line(self, line: str, line_start_indices: set[int]):
+        tokens: list[Token] = []
+        i = 0
 
-            duration_note = self.settings.default_duration
-
-            base_octave = self.settings.octave_for_voice(voice_number)
-            octave_offset = 0
-            last_note = NOTE_C
-
-            i = 0
-
-            # Leitura dos caracteres de cada linha:
-
-            while i < len(line):
-                caractere = line[i]
-
-                if caractere == "[" and i in line_starts[voice_number]:
-                    end_bracket = line.find("]", i)
-
-                    if end_bracket != -1:
-                        delay_text = line[i + 1 : end_bracket]
-
-                        try:
-                            delay_beats = int(delay_text)
-                        except ValueError as error:
-                            raise InvalidDelayError(delay_text) from error
-
-                        if delay_beats < 0:
-                            raise InvalidDelayError(delay_text)
-
-                        track.append(
-                            Message(
-                                "note_on",
-                                note=NOTE_C,
-                                velocity=0,
-                                time=delay_beats * midi.ticks_per_beat,
-                                channel=channel,
-                            )
-                        )
-
-                        i = end_bracket + 1
-                        continue
-
-                # Espaço em branco que dobra o volume:
-
-                if caractere == " ":
-                    initial_velocity = min(MAX_MIDI_NOTE, initial_velocity * DOBRA_VOLUME)
-                    i = i + 1
+        while i < len(line):
+            if line[i] == "[" and i in line_start_indices:
+                end_bracket = line.find("]", i)
+                if end_bracket != -1:
+                    delay_text = line[i + 1 : end_bracket]
+                    tokens.append(Token(kind="delay", value=delay_text))
+                    i = end_bracket + 1
                     continue
 
-                # Subida de oitava:
+            char = line[i]
 
-                elif caractere == "?" or caractere == ".":
-                    octave_offset = octave_offset + SEMITONES_PER_OCTAVE
+            if char == " ":
+                tokens.append(Token(kind="space", value=char))
+                i += 1
+            elif char in ("?", "."):
+                tokens.append(Token(kind="octave_up", value=char))
+                i += 1
+            elif char == "V":
+                tokens.append(Token(kind="octave_down", value=char))
+                i += 1
+            elif char == ">":
+                tokens.append(Token(kind="tempo_up", value=char))
+                i += 1
+            elif char == "<":
+                tokens.append(Token(kind="tempo_down", value=char))
+                i += 1
+            elif char.isdigit():
+                tokens.append(Token(kind="digit", value=char))
+                i += 1
+            elif char in self.notes:
+                note_key, duration_override, consumed = self._parse_note_token(line=line,index=i)
+                tokens.append(Token(kind="note", value=note_key, duration_override=duration_override))
+                i += consumed
+            elif char in self.instruments:
+                tokens.append(Token(kind="instrument", value=char))
+                i += 1
+            else:
+                tokens.append(Token(kind="other", value=char))
+                i += 1
 
-                    if octave_offset > MAX_OCTAVE_OFFSET:
-                        octave_offset = 0
-                    valid_note = False
-                    i = i + 1
+        return tokens
 
-                # Descida de oitava:
+    def _build_voice_track(self, voice_number: int, line: str, line_start_indices: set[int], ticks_per_beat: int,) -> MidiTrack:
+        track = MidiTrack()
+        channel = self._channel_for_voice(voice_number)
+        initial_instrument = self.settings.instrument_for_voice(voice_number)
 
-                elif caractere == "V":
-                    octave_offset = octave_offset - SEMITONES_PER_OCTAVE
+        track.append(Message("program_change",program=initial_instrument,time=0,channel=channel))
 
-                    if octave_offset < -MAX_OCTAVE_OFFSET:
-                        octave_offset = -MAX_OCTAVE_OFFSET
-                    valid_note = False
-                    i = i + 1
-
-                # Acelerar o BPM (global):
-
-                elif caractere == ">":
-                    track.append(MetaMessage("marker", text=TEMPO_UP, time=0))
-                    valid_note = False
-                    i = i + 1
-
-                # Diminuir o BPM (global):
-
-                elif caractere == "<":
-                    track.append(MetaMessage("marker", text=TEMPO_DOWN, time=0))
-                    valid_note = False
-                    i = i + 1
-
-                # Mudança de instrumentos numéricos:
-
-                elif caractere.isdigit():
-                    digit = int(caractere)
-
-                    if digit % 2 == 0:
-                        current_instrument = (current_instrument + digit) % MAX_INSTRUMENTOS
-                    else:
-                        current_instrument = TUBULAR_BELLS
-
-                    valid_note = False
-                    track.append(
-                        Message(
-                            "program_change",
-                            program=current_instrument,
-                            time=0,
-                            channel=channel,
-                        )
-                    )
-                    i = i + 1
-
-                # Processamento das notas musicais e as suas durações:
-
-                elif caractere in self.notes:
-
-                    note_key = caractere
-                    consumed = 1
-
-                    # Verificar os acidentes musicais (só depois de nota maiúscula):
-
-                    if (
-                        caractere.isupper()
-                        and i + 1 < len(line)
-                        and line[i + 1] in ("#", "b")
-                    ):
-                        note_key = note_key + line[i + 1]
-                        consumed = 2
-
-                    # Verificar a duração da nota:
-
-                    if i + consumed < len(line) and line[i + consumed] == ":":
-                        if i + consumed + 1 < len(line):
-                            duration_caractere = line[i + consumed + 1]
-                            if duration_caractere in self.durations:
-                                duration_note = self.durations[duration_caractere]
-                                consumed = consumed + 2
-
-                    musical_note = self.notes[note_key]
-
-                    # Tratamento das pausas (pausa não conta como nota anterior):
-
-                    if musical_note is None:
-                        valid_note = False
-                        track.append(
-                            Message(
-                                "note_on",
-                                note=NOTE_C,
-                                velocity=0,
-                                time=duration_note,
-                                channel=channel,
-                            )
-                        )
-                        i = i + consumed
-                        continue
-
-                    # Cálculo final da nota:
-
-                    final_note = (
-                        musical_note
-                        + octave_offset
-                        + (base_octave - MIN_BASE_OCTAVE) * SEMITONES_PER_OCTAVE
-                    )
-
-                    final_note = max(0, min(MAX_MIDI_NOTE, final_note))
-
-                    valid_note = True
-                    last_note = final_note
-
-                    track.append(
-                        Message(
-                            "note_on",
-                            note=final_note,
-                            velocity=initial_velocity,
-                            time=0,
-                            channel=channel,
-                        )
-                    )
-                    track.append(
-                        Message(
-                            "note_off",
-                            note=final_note,
-                            velocity=initial_velocity,
-                            time=duration_note,
-                            channel=channel,
-                        )
-                    )
-
-                    i = i + consumed
-
-                # Mudança de instrumentos por caractere:
-
-                elif caractere in self.instruments:
-                    instrument = self.instruments[caractere]
-                    current_instrument = instrument
-
-                    valid_note = False
-
-                    track.append(
-                        Message(
-                            "program_change",
-                            program=instrument,
-                            time=0,
-                            channel=channel,
-                        )
-                    )
-                    i = i + 1
-
-                else:
-                    if valid_note == True:
-                        track.append(
-                            Message(
-                                "note_on",
-                                note=last_note,
-                                velocity=initial_velocity,
-                                time=0,
-                                channel=channel,
-                            )
-                        )
-                        track.append(
-                            Message(
-                                "note_off",
-                                note=last_note,
-                                velocity=initial_velocity,
-                                time=duration_note,
-                                channel=channel,
-                            )
-                        )
-                    else:
-                        track.append(
-                            Message(
-                                "note_on",
-                                note=NOTE_C,
-                                velocity=0,
-                                time=duration_note,
-                                channel=channel,
-                            )
-                        )
-                    i = i + 1
-
-        self._build_tempo_track(midi)
-
-        return midi
-
-    def _build_tempo_track(self, midi: MidiFile):
-        """Cria a trilha de andamento a partir dos marcadores ">" e "<".
-
-        Reúne os marcadores de todas as trilhas, ordena por tempo, gera um
-        set_tempo para cada mudança, remove os marcadores e insere a trilha
-        de andamento na primeira posição.
-
-        Args:
-            midi: MidiFile alterado no lugar.
-        """
-        changes = []
-
-        for track in midi.tracks:
-            tick = 0
-            for msg in track:
-                tick += msg.time
-                if msg.type == "marker" and msg.text in TEMPO_MARKERS:
-                    changes.append((tick, msg.text))
-
-        changes.sort(key=lambda change: change[0])
-
-        current_bpm = self.settings.initial_bpm
-        tempo_track = MidiTrack()
-        tempo_track.append(
-            MetaMessage("set_tempo", tempo=bpm2tempo(current_bpm), time=0)
+        state = VoiceState(
+            track=track,
+            channel=channel,
+            ticks_per_beat=ticks_per_beat,
+            velocity=self.settings.volume_for_voice(voice_number),
+            instrument=initial_instrument,
+            duration=self.settings.default_duration,
+            base_octave=self.settings.octave_for_voice(voice_number),
         )
 
-        previous_tick = 0
-        for tick, direction in changes:
-            if direction == TEMPO_UP:
-                current_bpm = self.settings.faster_bpm(current_bpm)
-            else:
-                current_bpm = self.settings.slower_bpm(current_bpm)
+        tokens = self._tokenize_line(line=line, line_start_indices=line_start_indices)
+        for token in tokens:
+            for rule in self._rules:
+                if rule.matches(token):
+                    rule.apply(token, state)
+                    break
 
-            tempo_track.append(
-                MetaMessage(
-                    "set_tempo",
-                    tempo=bpm2tempo(current_bpm),
-                    time=tick - previous_tick,
-                )
+        return track
+
+    def _shift_octave(self, octave_offset: int, delta_semitones: int):
+        """Atualiza o deslocamento de oitava em semitons respeitando os limites."""
+        updated = octave_offset + delta_semitones
+        if delta_semitones > 0 and updated > MAX_OCTAVE_OFFSET:
+            return 0
+        if delta_semitones < 0 and updated < -MAX_OCTAVE_OFFSET:
+            return -MAX_OCTAVE_OFFSET
+        return updated
+
+    def _emit_rest(self, track: MidiTrack, duration: int, channel: int):
+        track.append(Message("note_on", note=NOTE_C, velocity=0,time=duration,channel=channel))
+
+    def _emit_note(self, track: MidiTrack, note: int, velocity: int, duration: int, channel: int):
+        track.append(Message("note_on",note=note, velocity=velocity, time=0,channel=channel))
+        track.append(Message("note_off", note=note, velocity=velocity,time=duration,channel=channel))
+
+    def parse_text(self, text: str):
+        """Converte o texto em um MidiFile, tratando cada linha como uma voz."""
+        midi = MidiFile()
+        voice_lines, line_starts = self._split_voice_lines(text)
+
+        for voice_number, line in enumerate(voice_lines):
+            track = self._build_voice_track(
+                voice_number=voice_number,
+                line=line,
+                line_start_indices=line_starts[voice_number],
+                ticks_per_beat=midi.ticks_per_beat,
             )
-            previous_tick = tick
+            midi.tracks.append(track)
 
-        for track in midi.tracks:
-            track[:] = [
-                msg
-                for msg in track
-                if not (msg.type == "marker" and msg.text in TEMPO_MARKERS)
-            ]
+        self._tempo_builder.build_and_attach(midi)
 
-        midi.tracks.insert(0, tempo_track)
+        return midi
