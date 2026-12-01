@@ -37,14 +37,16 @@ class ScreenState(ABC):
             item.visible = False
 
     def handle_event(self, event):
-        """Repassa o evento aos elementos que sabem tratá-lo.
+        """Repassa o evento aos elementos, do mais ao topo para o mais ao fundo.
+
+        Se um elemento devolver True, o evento foi consumido e para por ali.
 
         Args:
             event: Evento do pygame.
         """
-        for item in self.elements.values():
-            if hasattr(item, "handle_event"):
-                item.handle_event(event)
+        for item in reversed(list(self.elements.values())):
+            if hasattr(item, "handle_event") and item.handle_event(event):
+                break
 
     def draw(self, surface):
         """Desenha o fundo e depois os elementos, na ordem do dicionário.

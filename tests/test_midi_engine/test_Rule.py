@@ -29,10 +29,10 @@ class TestRules(unittest.TestCase):
         note_msgs = [m for m in track if m.type == "note_on" and m.velocity > 0]
         self.assertEqual(len(note_msgs), 2)
         expected_note_a = (
-            NOTE_A + (self.settings.base_octave - 4) * SEMITONES_PER_OCTAVE
+            NOTE_A + (self.settings.octave_for_voice(0) - 4) * SEMITONES_PER_OCTAVE
         )
         expected_note_c = (
-            NOTE_C + (self.settings.base_octave - 4) * SEMITONES_PER_OCTAVE
+            NOTE_C + (self.settings.octave_for_voice(0) - 4) * SEMITONES_PER_OCTAVE
         )
         self.assertEqual(note_msgs[0].note, expected_note_a)
         self.assertEqual(note_msgs[1].note, expected_note_c)
@@ -44,10 +44,10 @@ class TestRules(unittest.TestCase):
         note_msgs = [m for m in track if m.type == "note_on" and m.velocity > 0]
         self.assertEqual(len(note_msgs), 2)
         expected_note_c_sharp = (NOTE_C + 1) + (
-            self.settings.base_octave - 4
+            self.settings.octave_for_voice(0) - 4
         ) * SEMITONES_PER_OCTAVE
         expected_note_b_flat = (NOTE_A + 1) + (
-            self.settings.base_octave - 4
+            self.settings.octave_for_voice(0) - 4
         ) * SEMITONES_PER_OCTAVE
         self.assertEqual(note_msgs[0].note, expected_note_c_sharp)
         self.assertEqual(note_msgs[1].note, expected_note_b_flat)
@@ -97,7 +97,7 @@ class TestRules(unittest.TestCase):
         midi = self.parser.parse_text("????????A")
         track = midi.tracks[1]
         note_msg = [m for m in track if m.type == "note_on" and m.velocity > 0][0]
-        expected_note = NOTE_A + (self.settings.base_octave - 4) * SEMITONES_PER_OCTAVE
+        expected_note = NOTE_A + (self.settings.octave_for_voice(0) - 4) * SEMITONES_PER_OCTAVE
         self.assertEqual(note_msg.note, expected_note)
 
     def test_invalid_delay_format_raises_error(self):

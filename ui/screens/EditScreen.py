@@ -1,13 +1,33 @@
 """Tela de edição do texto."""
 
+from functools import partial
 import pygame
 
+from midi_engine.MidiConstants import (
+    INSTRUMENT_NAMES,
+    MAX_INSTRUMENTOS,
+    MAX_MIDI_NOTE,
+    MAX_VOICE_OCTAVE,
+    MIN_VOICE_OCTAVE,
+)
 from storage.OSInterface import OSInterface
 from ..styles import ButtonAppearances as Appearances
 from ..styles import Layout, Theme
 from ..styles.UiConfigs import LabelConfig, MarginConfig, SettingControl, ValueRange
-from ..ui_elements import Button, Slider, Text, TextBoxUI
+from ..ui_elements import Button, Dropdown, Slider, Text, TextBoxUI
 from .ScreenState import ScreenState
+
+VOICE_FIELDS = (
+    (
+        "instrument",
+        "Instrumento",
+        0,
+        MAX_INSTRUMENTOS - 1,
+        lambda value: INSTRUMENT_NAMES[value],
+    ),
+    ("volume", "Volume", 1, MAX_MIDI_NOTE, str),
+    ("octave", "Oitava", MIN_VOICE_OCTAVE, MAX_VOICE_OCTAVE, str),
+)
 
 
 class EditScreen(ScreenState):
@@ -61,6 +81,9 @@ class EditScreen(ScreenState):
         }
 
         self._add_setting_sliders()
+
+        self.selected_voice = 0
+        self._add_voice_controls()
 
     def enter(self):
         super().enter()
@@ -122,4 +145,69 @@ class EditScreen(ScreenState):
                 Layout.SLIDER_COLUMN.reset_bounds(index),
                 Appearances.SLIDER_RESET,
                 slider.reset,
+            )
+
+    def _add_voice_controls(self):
+        """Cria o título, os sliders da voz selecionada e o dropdown de voz.
+
+        O dropdown é adicionado por último para ser desenhado por cima dos
+        sliders quando a lista estiver aberta.
+        """
+        voices = self.manager.state.midi_settings.voices
+        self.elements["voice_title"] = Text(
+            Layout.VOICE_SECTION_CENTER_X,
+            Layout.VOICE_TITLE_Y,
+            "Configuração inicial da voz",
+            Theme.FONT_SIZE_BUTTON_SMALL,
+        )
+
+        for index, (field, label, minimum, maximum, format_value) in enumerate(
+            VOICE_FIELDS
+        ):
+            slider = Slider(
+                Layout.VOICE_SLIDER_COLUMN.geometry(index),
+                LabelConfig(label, Theme.FONT_SIZE_BUTTON_SMALL),
+                ValueRange(
+                    minimum, maximum, getattr(voices[self.selected_voice], field)
+                ),
+                on_change=partial(self._on_voice_field_change, field),
+                format_value=format_value,
+            )
+            self.elements[f"slider_voice_{field}"] = slider
+            self.elements[f"btn_reset_voice_{field}"] = Button(
+                Layout.VOICE_SLIDER_COLUMN.reset_bounds(index),
+                Appearances.SLIDER_RESET,
+                slider.reset,
+            )
+
+        self._sync_voice_sliders()
+
+        self.elements["voice_dropdown"] = Dropdown(
+            Layout.VOICE_DROPDOWN_BOUNDS,
+            Theme.FONT_SIZE_BUTTON_SMALL,
+            [f"Voz {i}" for i in range(len(voices))],
+            self.selected_voice,
+            on_select=self.select_voice,
+        )
+
+    def select_voice(self, voice_index):
+        """Troca a voz editada e atualiza os sliders com os valores dela.
+
+        Args:
+            voice_index: Índice da voz escolhida no dropdown.
+        """
+        self.selected_voice = voice_index
+        self._sync_voice_sliders()
+
+    def _on_voice_field_change(self, field, value):
+        """Grava no estado compartilhado o novo valor de um campo da voz selecionada."""
+        self.manager.state.set_voice_field(self.selected_voice, field, value)
+
+    def _sync_voice_sliders(self):
+        """Posiciona os sliders nos valores atuais (e padrão) da voz selecionada."""
+        voice = self.manager.state.midi_settings.voices[self.selected_voice]
+        default = self.manager.state.default_settings.voices[self.selected_voice]
+        for field, *_ in VOICE_FIELDS:
+            self.elements[f"slider_voice_{field}"].sync(
+                getattr(voice, field), getattr(default, field)
             )

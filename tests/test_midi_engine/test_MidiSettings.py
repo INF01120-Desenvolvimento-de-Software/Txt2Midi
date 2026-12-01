@@ -10,7 +10,7 @@ class TestMidiSettings(unittest.TestCase):
         settings = MidiSettings()
 
         self.assertEqual(settings.initial_bpm, 120)
-        self.assertEqual(settings.base_octave, 6)
+        self.assertEqual(settings.octave_for_voice(0), 6)
         self.assertEqual(len(settings.voices), 4)
         self.assertEqual(settings.voice_count, 4)
         self.assertEqual(settings.default_duration, 480)
@@ -30,20 +30,19 @@ class TestMidiSettings(unittest.TestCase):
         with self.assertRaises(ValueError):
             MidiSettings(initial_bpm=10)
 
-    def test_base_octave_out_of_range(self):
-        # Teste para oitava padrão fora do intervalo
+    def test_voice_octave_out_of_range(self):
         with self.assertRaises(ValueError):
-            MidiSettings(base_octave=0)
+            MidiSettings(voices=(VoiceConfig(instrument=0, volume=100, octave=0),))
 
     def test_volume_out_of_range(self):
         # Teste para volume fora do intervalo
         with self.assertRaises(ValueError):
-            MidiSettings(voices=(VoiceConfig(instrument=0, volume=200),))
+            MidiSettings(voices=(VoiceConfig(instrument=0, volume=200, octave=6),))
 
     def test_instrument_out_of_range(self):
         # Teste para instrumento fora do intervalo
         with self.assertRaises(ValueError):
-            MidiSettings(voices=(VoiceConfig(instrument=-1, volume=100),))
+            MidiSettings(voices=(VoiceConfig(instrument=-1, volume=100, octave=6),))
 
     def test_normal_faster_bpm(self):
         # Teste de checagem da função que aumenta o valor de bpm
