@@ -199,6 +199,18 @@ class EditScreen(ScreenState):
             on_select=self.select_voice,
         )
 
+        instrument_options = [
+            INSTRUMENT_NAMES[i] for i in range(MAX_INSTRUMENTOS)
+        ]
+        self.elements["instrument_dropdown"] = Dropdown(
+            Layout.INSTRUMENT_DROPDOWN_BOUNDS,
+            Theme.FONT_SIZE_BUTTON_SMALL,
+            instrument_options,
+            voices[self.selected_voice].instrument,
+            on_select=partial(self._on_voice_field_change, "instrument"),
+            max_visible=Layout.INSTRUMENT_DROPDOWN_MAX_VISIBLE,
+        )
+        
         self._sync_voice_controls()
 
     def select_voice(self, voice_index):
