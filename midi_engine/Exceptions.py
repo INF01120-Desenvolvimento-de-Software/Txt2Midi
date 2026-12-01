@@ -17,6 +17,12 @@ class MidiLoadError(MidiError):
         super().__init__(f"Não foi possível carregar o arquivo MIDI '{path}'.")
 
 
+class MidiPlaybackError(MidiError):
+    def __init__(self, action: str):
+        self.action = action
+        super().__init__(f"Não foi possível {action} o áudio MIDI.")
+
+
 class InvalidDelayError(MidiError):
     def __init__(self, value: str):
         self.value = value
