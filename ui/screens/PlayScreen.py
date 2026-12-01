@@ -55,6 +55,7 @@ class PlayScreen(ScreenState):
         """
         super().__init__(manager, Theme.GRADIENT_PLAY)
         self.writer = None
+        self.player = MidiPlayer()
         self.elements = {
             "title": Text(
                 Layout.PLAY_TITLE_X,
@@ -81,17 +82,17 @@ class PlayScreen(ScreenState):
             "btn_reset": Button(
                 Layout.PLAYER_RESET_BUTTON,
                 Appearances.PLAYER_RESET,
-                lambda: MidiPlayer.reset_audio(),
+                lambda: self.player.reset_audio(),
             ),
             "btn_play": Button(
                 Layout.PLAYER_PLAY_BUTTON,
                 Appearances.PLAYER_PLAY,
-                lambda: MidiPlayer.play_audio(),
+                lambda: self.player.play_audio(),
             ),
             "btn_pause": Button(
                 Layout.PLAYER_PAUSE_BUTTON,
                 Appearances.PLAYER_PAUSE,
-                lambda: MidiPlayer.pause_audio(),
+                lambda: self.player.pause_audio(),
             ),
             "btn_export_midi": Button(
                 Layout.EXPORT_MIDI_BUTTON,
@@ -135,7 +136,7 @@ class PlayScreen(ScreenState):
             self.writer = MidiWriter(self.manager.state.midi_settings)
             self.writer.process_text(text_to_convert)
             self.writer.save_midi(DEFAULT_OUTPUT_FILENAME)
-            MidiPlayer.load_midi(DEFAULT_OUTPUT_FILENAME)
+            self.player.load_midi(DEFAULT_OUTPUT_FILENAME)
         except MidiError as error:
             self._show_status(message_for_midi_error(error), Theme.RED)
             self._update_summary_card()
@@ -192,7 +193,8 @@ class PlayScreen(ScreenState):
         """Esconde os elementos, limpa o status e para o áudio."""
         super().exit()
         self.elements["status_text"].text = ""
-        MidiPlayer.stop_audio()
+        self.player.stop_audio()
+        self.player.unload_audio()
 
     def draw(self, surface: pygame.Surface):
         super().draw(surface)
