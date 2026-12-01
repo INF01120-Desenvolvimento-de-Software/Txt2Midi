@@ -33,6 +33,15 @@ class Dropdown(UIElements):
         self.on_select = on_select
         self.open = False
 
+    def set_selected(self, index: int):
+        """Atualiza o índice selecionado e fecha a lista, se estiver aberta.
+
+        Args:
+            index: Novo índice da opção selecionada.
+        """
+        self.selected_index = index
+        self.open = False
+
     def _option_rect(self, index):
         return pygame.Rect(
             self.rect.x,
