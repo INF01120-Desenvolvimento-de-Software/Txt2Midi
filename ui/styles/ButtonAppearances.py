@@ -25,5 +25,5 @@ PLAYER_RESET = ButtonAppearance("Reset", Theme.FONT_SIZE_PLAYER, Theme.SECONDARY
 PLAYER_PLAY = ButtonAppearance("Play", Theme.FONT_SIZE_PLAYER, Theme.PRIMARY_BUTTON)
 PLAYER_PAUSE = ButtonAppearance("Pause", Theme.FONT_SIZE_PLAYER, Theme.SECONDARY_BUTTON)
 EXPORT_MIDI = ButtonAppearance(
-    "Save Midi", Theme.FONT_SIZE_PLAYER, Theme.SECONDARY_BUTTON
+    "Salvar Midi", Theme.FONT_SIZE_PLAYER, Theme.SECONDARY_BUTTON
 )
