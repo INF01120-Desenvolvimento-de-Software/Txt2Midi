@@ -10,10 +10,11 @@ class MidiPlayer:
         paused: True se a reprodução está pausada.
     """
 
-    paused = False
+    def __init__(self):
+        self.paused = False
+        self.loaded = False
 
-    @classmethod
-    def load_midi(cls, file_path):
+    def load_midi(self, file_path):
         """Carrega um arquivo MIDI para tocar.
 
         Args:
@@ -24,47 +25,40 @@ class MidiPlayer:
         """
         try:
             pygame.mixer.music.load(file_path)
-            cls.paused = False
+            self.paused = False
+            self.loaded = True
         except pygame.error as error:
             raise MidiLoadError(file_path) from error
 
-    @classmethod
-    def play_audio(cls):
+    def play_audio(self):
         """Inicia a reprodução, ou a retoma se estiver pausada."""
-        try:
-            if cls.paused:
+        if self.loaded:
+            if self.paused:
                 pygame.mixer.music.unpause()
             else:
                 pygame.mixer.music.play()
-            cls.paused = False
-        except pygame.error:
-            pass
+            self.paused = False
 
-    @classmethod
-    def pause_audio(cls):
+    def pause_audio(self):
         """Pausa a reprodução do audio"""
-        try:
+        if self.loaded:
             pygame.mixer.music.pause()
-            cls.paused = True
-        except pygame.error:
-            pass
+            self.paused = True
 
-    @classmethod
-    def reset_audio(cls):
+    def reset_audio(self):
         """Recomeça a reprodução do audio"""
-        try:
+        if self.loaded:
             pygame.mixer.music.stop()
             pygame.mixer.music.play()
-            cls.paused = False
-        except pygame.error:
-            pass
+            self.paused = False
 
-    @classmethod
-    def stop_audio(cls):
+    def stop_audio(self):
         """Para a reprodução e descarrega o arquivo."""
-        try:
+        if self.loaded:
             pygame.mixer.music.stop()
+            self.paused = False
+
+    def unload_audio(self):
+        if self.loaded:
             pygame.mixer.music.unload()
-            cls.paused = False
-        except pygame.error:
-            pass
+            self.loaded = False

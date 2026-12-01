@@ -15,6 +15,7 @@ class Slider(UIElements):
         label: LabelConfig,
         value_range: ValueRange,
         on_change: Callable[[int], None],
+        format_value: Callable[[int], str] = str,
     ):
         """Cria o slider.
 
@@ -23,6 +24,7 @@ class Slider(UIElements):
             label: Texto do rótulo e tamanho da fonte.
             value_range: Valores mínimo, máximo e inicial (também usado no reset).
             on_change: Função chamada com o novo valor quando ele muda.
+            format_value: Função que formata o valor exibido no rótulo.
         """
         super().__init__(geometry.x, geometry.y, label.size)
         self.text = label.text
@@ -31,6 +33,7 @@ class Slider(UIElements):
         self.value = value_range.value
         self.default = value_range.value
         self.on_change = on_change
+        self.format_value = format_value
         self.dragging = False
 
         self.track_rect = pygame.Rect(
@@ -111,7 +114,7 @@ class Slider(UIElements):
 
         # rótulo com o valor atual
         text_surf = self.font.render(
-            f"{self.text}: {self.value}", True, Theme.TEXT_PRIMARY
+            f"{self.text}: {self.format_value(self.value)}", True, Theme.TEXT_PRIMARY
         )
         surface.blit(text_surf, (self.x, self.y))
 
@@ -123,3 +126,13 @@ class Slider(UIElements):
         surface.blit(
             max_surf, max_surf.get_rect(topright=(self.track_rect.right, below_y))
         )
+
+    def sync(self, value, default):
+        """Atualiza valor e padrão sem chamar on_change.
+
+        Args:
+            value: Novo valor (limitado a [minimum, maximum]).
+            default: Novo valor usado pelo reset.
+        """
+        self.value = max(self.minimum, min(self.maximum, value))
+        self.default = default

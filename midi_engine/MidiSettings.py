@@ -2,9 +2,10 @@ from dataclasses import dataclass
 from typing import Tuple
 
 from midi_engine.MidiConstants import (
-    MIN_BASE_OCTAVE,
-    MAX_BASE_OCTAVE,
+    MIN_VOICE_OCTAVE,
+    MAX_VOICE_OCTAVE,
     MAX_MIDI_NOTE,
+    MAX_INSTRUMENTOS,
     HARPSICHORD,
     PIPE_ORGAN,
     PIANO0,
@@ -16,6 +17,7 @@ from midi_engine.MidiConstants import (
 class VoiceConfig:
     instrument: int
     volume: int
+    octave: int
 
 
 @dataclass(frozen=True)
@@ -27,7 +29,6 @@ class MidiSettings:
         min_bpm: Menor BPM permitido.
         max_bpm: Maior BPM permitido.
         bpm_step: Quanto o BPM muda a cada ">" ou "<".
-        base_octave: Oitava base da primeira voz.
         voices: Configuração de cada voz.
         default_duration: Duração padrão das notas, em ticks.
     """
@@ -37,13 +38,11 @@ class MidiSettings:
     max_bpm: int = 300
     bpm_step: int = 10
 
-    base_octave: int = 6
-
     voices: Tuple[VoiceConfig, ...] = (
-        VoiceConfig(instrument=HARPSICHORD, volume=100),
-        VoiceConfig(instrument=PIPE_ORGAN, volume=80),
-        VoiceConfig(instrument=PIANO0, volume=60),
-        VoiceConfig(instrument=BASSOON, volume=40),
+        VoiceConfig(instrument=HARPSICHORD, volume=100, octave=6),
+        VoiceConfig(instrument=PIPE_ORGAN, volume=80, octave=5),
+        VoiceConfig(instrument=PIANO0, volume=60, octave=4),
+        VoiceConfig(instrument=BASSOON, volume=40, octave=3),
     )
 
     default_duration: int = 480
@@ -60,12 +59,14 @@ class MidiSettings:
             raise ValueError("É necessário ao menos uma voz configurada.")
 
         self._check_range("BPM", self.initial_bpm, self.min_bpm, self.max_bpm)
-        self._check_range("Oitava", self.base_octave, MIN_BASE_OCTAVE, MAX_BASE_OCTAVE)
 
         for i, voice in enumerate(self.voices):
             self._check_range(f"Volume da voz {i}", voice.volume, 1, MAX_MIDI_NOTE)
             self._check_range(
-                f"Instrumento da voz {i}", voice.instrument, 0, MAX_MIDI_NOTE
+                f"Instrumento da voz {i}", voice.instrument, 0, MAX_INSTRUMENTOS - 1
+            )
+            self._check_range(
+                f"Oitava da voz {i}", voice.octave, MIN_VOICE_OCTAVE, MAX_VOICE_OCTAVE
             )
 
     @property
@@ -84,12 +85,12 @@ class MidiSettings:
         return self._get_voice(voice_number).instrument
 
     def octave_for_voice(self, voice_number: int) -> int:
-        """Calcula a oitava base de cada voz
+        """Retorna a oitava base da voz.
 
         Args:
             voice_number: Número da voz (0 em diante)
         """
-        return self.base_octave - (voice_number % self.voice_count)
+        return self._get_voice(voice_number).octave
 
     def faster_bpm(self, bpm: int) -> int:
         """Calcula o aumento de bpm em bpm_step
