@@ -4,19 +4,18 @@ from mido import Message, MetaMessage
 
 from midi_engine.Exceptions import InvalidDelayError
 from midi_engine.MidiConstants import (
-    DOBRA_VOLUME,
-    MAX_INSTRUMENTOS,
+    MAX_INSTRUMENTS,
     MAX_MIDI_NOTE,
     NOTE_C,
     SEMITONES_PER_OCTAVE,
+    TEMPO_DOWN,
+    TEMPO_UP,
     TUBULAR_BELLS,
+    VOLUME_MULTIPLIER,
 )
 from midi_engine.NoteEvent import NoteEvent
 from midi_engine.Token import Token
 from midi_engine.VoiceState import VoiceState
-
-TEMPO_UP = ">"
-TEMPO_DOWN = "<"
 
 
 class VoiceRule:
@@ -30,9 +29,6 @@ class VoiceRule:
 
 
 class DelayRule(VoiceRule):
-    def __init__(self, rules):
-        self._rules = rules
-
     def matches(self, token: Token):
         return token.kind == "delay"
 
@@ -61,7 +57,7 @@ class DoubleVolumeRule(VoiceRule):
         return token.kind == "space"
 
     def apply(self, token: Token, state: VoiceState):
-        state.velocity = min(MAX_MIDI_NOTE, state.velocity * DOBRA_VOLUME)
+        state.velocity = min(MAX_MIDI_NOTE, state.velocity * VOLUME_MULTIPLIER)
 
 
 class OctaveRule(VoiceRule):
@@ -96,7 +92,7 @@ class DigitInstrumentRule(VoiceRule):
     def apply(self, token: Token, state: VoiceState):
         digit = int(token.value)
         if digit % 2 == 0:
-            state.instrument = (state.instrument + digit) % MAX_INSTRUMENTOS
+            state.instrument = (state.instrument + digit) % MAX_INSTRUMENTS
         else:
             state.instrument = TUBULAR_BELLS
 

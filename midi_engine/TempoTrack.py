@@ -1,11 +1,8 @@
 """Construção da trilha de andamento a partir de marcadores no MIDI."""
 
 from mido import MetaMessage, MidiFile, MidiTrack, bpm2tempo
+from midi_engine.MidiConstants import TEMPO_UP, TEMPO_MARKERS
 from midi_engine.MidiSettings import MidiSettings
-
-TEMPO_UP = ">"
-TEMPO_DOWN = "<"
-TEMPO_MARKERS = (TEMPO_UP, TEMPO_DOWN)
 
 
 class TempoTrack:
@@ -15,7 +12,7 @@ class TempoTrack:
         self._settings = settings
 
     def build_and_attach(self, midi: MidiFile):
-        changes  = []
+        changes = []
 
         for track in midi.tracks:
             tick = 0
@@ -28,7 +25,9 @@ class TempoTrack:
 
         current_bpm = self._settings.initial_bpm
         tempo_track = MidiTrack()
-        tempo_track.append(MetaMessage("set_tempo", tempo=bpm2tempo(current_bpm), time=0))
+        tempo_track.append(
+            MetaMessage("set_tempo", tempo=bpm2tempo(current_bpm), time=0)
+        )
 
         previous_tick = 0
         for tick, direction in changes:
@@ -37,7 +36,11 @@ class TempoTrack:
             else:
                 current_bpm = self._settings.slower_bpm(current_bpm)
 
-            tempo_track.append(MetaMessage("set_tempo", tempo=bpm2tempo(current_bpm),time=tick - previous_tick))
+            tempo_track.append(
+                MetaMessage(
+                    "set_tempo", tempo=bpm2tempo(current_bpm), time=tick - previous_tick
+                )
+            )
             previous_tick = tick
 
         for track in midi.tracks:
