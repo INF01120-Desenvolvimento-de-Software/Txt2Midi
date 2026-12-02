@@ -1,4 +1,4 @@
-"""Regras que transformam o texto do usuário em mensagens MIDI."""
+"""Compositor que transformam o texto do usuário em mensagens MIDI."""
 
 from mido import MidiFile, MidiTrack, Message
 from midi_engine.MidiSettings import MidiSettings
@@ -20,7 +20,7 @@ from midi_engine.VoiceRule import (
 )
 
 
-class Rules:
+class MidiComposer:
     """Converte o texto de entrada em trilhas MIDI aplicando as regras de voz"""
 
     def __init__(self, settings: MidiSettings = None):
