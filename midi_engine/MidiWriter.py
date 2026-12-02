@@ -4,14 +4,14 @@ from mido import MidiFile
 from midi_engine.Exceptions import MidiSaveError
 from midi_engine.MidiConstants import MIDI_EXTENSION
 from midi_engine.MidiSettings import MidiSettings
-from midi_engine.Rule import Rules
+from midi_engine.MidiComposer import MidiComposer
 
 
 class MidiWriter:
     """Converte texto em MidiFile e o salva em disco.
 
     Attributes:
-        parser: Rules que interpreta o texto.
+        parser: MidiComposer que interpreta o texto.
         midi: MidiFile gerado (None até process_text ser chamado).
     """
 
@@ -21,7 +21,7 @@ class MidiWriter:
         Args:
             settings: Configurações MIDI. Se None, usa as padrão.
         """
-        self.parser = Rules(settings)
+        self.parser = MidiComposer(settings)
         self.midi: MidiFile = None
 
     def process_text(self, text: str):

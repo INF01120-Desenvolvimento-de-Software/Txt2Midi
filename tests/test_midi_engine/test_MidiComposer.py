@@ -1,7 +1,7 @@
 import unittest
 from midi_engine.Exceptions import InvalidDelayError
 from mido import tempo2bpm, bpm2tempo
-from midi_engine.Rule import Rules
+from midi_engine.MidiComposer import MidiComposer
 from midi_engine.MidiConstants import (
     NOTE_C,
     NOTE_A,
@@ -17,9 +17,9 @@ from midi_engine.MidiConstants import (
 )
 
 
-class TestRules(unittest.TestCase):
+class TestMidiComposer(unittest.TestCase):
     def setUp(self):
-        self.parser = Rules()
+        self.parser = MidiComposer()
         self.settings = self.parser.settings
 
     def test_parse_valid_notes(self):
