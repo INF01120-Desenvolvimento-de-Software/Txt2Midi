@@ -4,7 +4,7 @@ from mido import MidiFile
 from midi_engine.Exceptions import MidiSaveError
 from midi_engine.MidiConstants import MIDI_EXTENSION
 from midi_engine.MidiSettings import MidiSettings
-from midi_engine.MidiComposer import MidiComposer
+from midi_engine.Rule import Rules
 
 
 class MidiWriter:
@@ -21,7 +21,7 @@ class MidiWriter:
         Args:
             settings: Configurações MIDI. Se None, usa as padrão.
         """
-        self.parser = MidiComposer(settings)
+        self.parser = Rules(settings)
         self.midi: MidiFile = None
 
     def process_text(self, text: str):
@@ -51,3 +51,5 @@ class MidiWriter:
             self.midi.save(file_name)
         except OSError as error:
             raise MidiSaveError(file_name) from error
+
+        print(f"Arquivo {file_name} salvo com sucesso")

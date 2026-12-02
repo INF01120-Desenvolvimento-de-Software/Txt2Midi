@@ -7,7 +7,7 @@ class TestMidiWriter(unittest.TestCase):
     def setUp(self):
         self.writer = MidiWriter()
 
-    @patch("midi_engine.MidiComposer.MidiComposer.parse_text")
+    @patch("midi_engine.Rule.Rules.parse_text")
     def test_process_text_success(self, mock_parse):
         # Teste de processamento de texto com sucesso
         fake_midi = MagicMock()
