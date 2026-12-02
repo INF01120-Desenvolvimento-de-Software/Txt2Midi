@@ -2,7 +2,7 @@
 
 from mido import MidiFile, MidiTrack, Message
 from midi_engine.MidiSettings import MidiSettings
-from midi_engine.MidiConstants import *
+from midi_engine.MidiConstants import MAX_OCTAVE_OFFSET, NOTE_C, TEMPO_DOWN, TEMPO_UP
 from midi_engine.Mappings import DURATION_MAP, INSTRUMENT_MAP, NOTE_MAP
 from midi_engine.TempoTrack import TempoTrack
 from midi_engine.Token import Token
@@ -20,7 +20,7 @@ from midi_engine.VoiceRule import (
 )
 
 
-class Rules:
+class MidiComposer:
     """Converte o texto de entrada em trilhas MIDI aplicando as regras de voz"""
 
     def __init__(self, settings: MidiSettings = None):
@@ -31,7 +31,7 @@ class Rules:
 
         self._tempo_builder = TempoTrack(self.settings)
         self._rules: list[VoiceRule] = [
-            DelayRule(self),
+            DelayRule(),
             DoubleVolumeRule(),
             OctaveRule(self),
             TempoMarkerRule(),
@@ -59,8 +59,7 @@ class Rules:
         return voice_lines, line_starts
 
     def _parse_note_token(self, line: str, index: int):
-        """Lê nota, acidente (# ou b) e duração (:x) a partir de index
-        """
+        """Lê nota, acidente (# ou b) e duração (:x) a partir de index"""
         char = line[index]
         note_key = char
         consumed = 1
@@ -103,18 +102,24 @@ class Rules:
             elif char == "V":
                 tokens.append(Token(kind="octave_down", value=char))
                 i += 1
-            elif char == ">":
+            elif char == TEMPO_UP:
                 tokens.append(Token(kind="tempo_up", value=char))
                 i += 1
-            elif char == "<":
+            elif char == TEMPO_DOWN:
                 tokens.append(Token(kind="tempo_down", value=char))
                 i += 1
             elif char.isdigit():
                 tokens.append(Token(kind="digit", value=char))
                 i += 1
             elif char in self.notes:
-                note_key, duration_override, consumed = self._parse_note_token(line=line,index=i)
-                tokens.append(Token(kind="note", value=note_key, duration_override=duration_override))
+                note_key, duration_override, consumed = self._parse_note_token(
+                    line=line, index=i
+                )
+                tokens.append(
+                    Token(
+                        kind="note", value=note_key, duration_override=duration_override
+                    )
+                )
                 i += consumed
             elif char in self.instruments:
                 tokens.append(Token(kind="instrument", value=char))
@@ -125,12 +130,22 @@ class Rules:
 
         return tokens
 
-    def _build_voice_track(self, voice_number: int, line: str, line_start_indices: set[int], ticks_per_beat: int,) -> MidiTrack:
+    def _build_voice_track(
+        self,
+        voice_number: int,
+        line: str,
+        line_start_indices: set[int],
+        ticks_per_beat: int,
+    ) -> MidiTrack:
         track = MidiTrack()
         channel = self._channel_for_voice(voice_number)
         initial_instrument = self.settings.instrument_for_voice(voice_number)
 
-        track.append(Message("program_change",program=initial_instrument,time=0,channel=channel))
+        track.append(
+            Message(
+                "program_change", program=initial_instrument, time=0, channel=channel
+            )
+        )
 
         state = VoiceState(
             track=track,
@@ -161,11 +176,21 @@ class Rules:
         return updated
 
     def _emit_rest(self, track: MidiTrack, duration: int, channel: int):
-        track.append(Message("note_on", note=NOTE_C, velocity=0,time=duration,channel=channel))
+        track.append(
+            Message("note_on", note=NOTE_C, velocity=0, time=duration, channel=channel)
+        )
 
-    def _emit_note(self, track: MidiTrack, note: int, velocity: int, duration: int, channel: int):
-        track.append(Message("note_on",note=note, velocity=velocity, time=0,channel=channel))
-        track.append(Message("note_off", note=note, velocity=velocity,time=duration,channel=channel))
+    def _emit_note(
+        self, track: MidiTrack, note: int, velocity: int, duration: int, channel: int
+    ):
+        track.append(
+            Message("note_on", note=note, velocity=velocity, time=0, channel=channel)
+        )
+        track.append(
+            Message(
+                "note_off", note=note, velocity=velocity, time=duration, channel=channel
+            )
+        )
 
     def parse_text(self, text: str):
         """Converte o texto em um MidiFile, tratando cada linha como uma voz."""

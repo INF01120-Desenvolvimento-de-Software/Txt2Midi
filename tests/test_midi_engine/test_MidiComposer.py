@@ -1,7 +1,7 @@
 import unittest
 from midi_engine.Exceptions import InvalidDelayError
 from mido import tempo2bpm, bpm2tempo
-from midi_engine.Rule import Rules
+from midi_engine.MidiComposer import MidiComposer
 from midi_engine.MidiConstants import (
     NOTE_C,
     NOTE_A,
@@ -17,9 +17,9 @@ from midi_engine.MidiConstants import (
 )
 
 
-class TestRules(unittest.TestCase):
+class TestMidiComposer(unittest.TestCase):
     def setUp(self):
-        self.parser = Rules()
+        self.parser = MidiComposer()
         self.settings = self.parser.settings
 
     def test_parse_valid_notes(self):
@@ -97,7 +97,9 @@ class TestRules(unittest.TestCase):
         midi = self.parser.parse_text("????????A")
         track = midi.tracks[1]
         note_msg = [m for m in track if m.type == "note_on" and m.velocity > 0][0]
-        expected_note = NOTE_A + (self.settings.octave_for_voice(0) - 4) * SEMITONES_PER_OCTAVE
+        expected_note = (
+            NOTE_A + (self.settings.octave_for_voice(0) - 4) * SEMITONES_PER_OCTAVE
+        )
         self.assertEqual(note_msg.note, expected_note)
 
     def test_invalid_delay_format_raises_error(self):

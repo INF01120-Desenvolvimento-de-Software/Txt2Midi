@@ -5,10 +5,10 @@ from midi_engine.MidiConstants import (
     MIN_VOICE_OCTAVE,
     MAX_VOICE_OCTAVE,
     MAX_MIDI_NOTE,
-    MAX_INSTRUMENTOS,
+    MAX_INSTRUMENTS,
     HARPSICHORD,
     PIPE_ORGAN,
-    PIANO0,
+    PIANO,
     BASSOON,
 )
 
@@ -41,7 +41,7 @@ class MidiSettings:
     voices: Tuple[VoiceConfig, ...] = (
         VoiceConfig(instrument=HARPSICHORD, volume=100, octave=6),
         VoiceConfig(instrument=PIPE_ORGAN, volume=80, octave=5),
-        VoiceConfig(instrument=PIANO0, volume=60, octave=4),
+        VoiceConfig(instrument=PIANO, volume=60, octave=4),
         VoiceConfig(instrument=BASSOON, volume=40, octave=3),
     )
 
@@ -63,7 +63,7 @@ class MidiSettings:
         for i, voice in enumerate(self.voices):
             self._check_range(f"Volume da voz {i}", voice.volume, 1, MAX_MIDI_NOTE)
             self._check_range(
-                f"Instrumento da voz {i}", voice.instrument, 0, MAX_INSTRUMENTOS - 1
+                f"Instrumento da voz {i}", voice.instrument, 0, MAX_INSTRUMENTS - 1
             )
             self._check_range(
                 f"Oitava da voz {i}", voice.octave, MIN_VOICE_OCTAVE, MAX_VOICE_OCTAVE
